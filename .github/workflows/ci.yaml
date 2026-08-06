@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/gatea"
           sudo chown -R 10001:10001 "${RUNNER_TEMP}/gatea"
-          chmod 700 "${RUNNER_TEMP}/gatea"
+          sudo chmod 700 "${RUNNER_TEMP}/gatea"
       - name: Verify Gate-A container status
         run: |
           docker run --rm \
