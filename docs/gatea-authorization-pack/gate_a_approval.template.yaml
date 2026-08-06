@@ -1,0 +1,66 @@
+schema_version: "1.0"
+
+approval_id: "gate-a-YYYYMMDD-001"
+project_id: "mvp-01"
+gate: "gate_a"
+approved: true
+
+effective_at: "YYYY-MM-DDTHH:MM:SS+00:00"
+expires_at: "YYYY-MM-DDTHH:MM:SS+00:00"
+
+authorized_data_custodian:
+  name: "FULL NAME"
+  operator_id: "OPERATING-SYSTEM-OR-APPROVED-ID"
+  organization: "ORGANIZATION"
+
+authorized_operations:
+  - download_f3
+  - inspect_f3
+  - convert_f3
+
+prohibited_operations:
+  - train_on_f3
+  - fit_baselines_on_f3
+  - partition_f3
+  - preprocess_f3
+  - publish_f3_derivatives
+  - release_f3_to_developers
+
+dataset:
+  dataset_id: "f3-demo-2023"
+  project_name: "F3 Demo 2023"
+  source_type: "f3"
+  approved_project_page_url: "EXACT APPROVED HTTPS URL"
+  approved_download_url: "EXACT APPROVED HTTPS URL"
+  approved_hosts:
+    - "APPROVED HOST"
+  approved_redirect_hosts: []
+  expected_license: "CC BY-SA 3.0"
+  expected_archive_format: "tar.gz"
+  expected_size_bytes:
+    minimum: 1000000000
+    maximum: 10000000000
+
+rights_evidence:
+  clarification_eml_path: "approval/original-dgb-clarification.eml"
+  clarification_eml_sha256: "64-HEX"
+  clarification_pdf_path: "approval/original-dgb-clarification.pdf"
+  clarification_pdf_sha256: "64-HEX"
+  license_snapshot_path: "terms/license-snapshot.html"
+  license_snapshot_sha256: "64-HEX"
+  project_page_snapshot_path: "terms/project-page-snapshot.html"
+  project_page_snapshot_sha256: "64-HEX"
+
+signatories:
+  rights_reviewer:
+    name: "FULL NAME"
+    role: "Legal/Rights Reviewer"
+  project_lead:
+    name: "FULL NAME"
+    role: "Project Lead"
+  data_custodian:
+    name: "FULL NAME"
+    role: "Data Custodian"
+
+signed_approval_pdf_path: "approval/signed-gate-a-authorization.pdf"
+signed_approval_pdf_sha256: "64-HEX"

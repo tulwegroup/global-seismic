@@ -1,0 +1,7 @@
+evidence_id	description	gatea_relative_path	sha256	captured_at_utc	captured_by	review_status	notes
+clarification_eml	Original dGB clarification email	approval/original-dgb-clarification.eml	64-HEX	YYYY-MM-DDTHH:MM:SSZ		needs_review	
+clarification_pdf	PDF rendering of clarification	approval/original-dgb-clarification.pdf	64-HEX	YYYY-MM-DDTHH:MM:SSZ		needs_review	
+project_page_snapshot	Approved project page snapshot	terms/project-page-snapshot.html	64-HEX	YYYY-MM-DDTHH:MM:SSZ		needs_review	
+license_snapshot	License page snapshot	terms/license-snapshot.html	64-HEX	YYYY-MM-DDTHH:MM:SSZ		needs_review	
+download_page_snapshot	Download page snapshot if distinct	terms/download-page-snapshot.html	64-HEX	YYYY-MM-DDTHH:MM:SSZ		needs_review	
+signed_gate_a_pdf	Signed Gate-A authorization PDF	approval/signed-gate-a-authorization.pdf	64-HEX	YYYY-MM-DDTHH:MM:SSZ		needs_review	
