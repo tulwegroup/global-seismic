@@ -15,6 +15,20 @@ from mvp01.baselines.nearest import NearestInterpolator
 from mvp01.data.masks import apply_mask, create_mask
 from mvp01.data.synthetic import generate_from_config
 from mvp01.errors import Mvp01Error, PhaseNotImplementedError
+from mvp01.gatea.approval import validate_gatea_approval
+from mvp01.gatea.archives import extract_archive_to_quarantine
+from mvp01.gatea.cbvs import register_cbvs_inspection
+from mvp01.gatea.cleanroom import prepare_clean_candidate, verify_cleanroom
+from mvp01.gatea.download import download_approved_source
+from mvp01.gatea.evidence import build_evidence_bundle
+from mvp01.gatea.manifest import build_manifest, write_manifest
+from mvp01.gatea.models import ArchiveLimits
+from mvp01.gatea.paths import ensure_gatea_layout, gatea_root_from_env
+from mvp01.gatea.reporting import write_closeout_report
+from mvp01.gatea.segy import inspect_synthetic_segy, register_segy_export
+from mvp01.gatea.terms import snapshot_terms_from_files
+from mvp01.gatea.validation import validate_conversion_exact
+from mvp01.gatea.zarr_conversion import convert_synthetic_segy_to_zarr
 from mvp01.governance.approvals import validate_gate_approval
 from mvp01.governance.gates import load_and_validate_project_state
 from mvp01.governance.models import Gate, Operation
@@ -37,6 +51,9 @@ baseline_app = typer.Typer(no_args_is_help=True)
 metrics_app = typer.Typer(no_args_is_help=True)
 provenance_app = typer.Typer(no_args_is_help=True)
 f3_app = typer.Typer(no_args_is_help=True)
+gatea_app = typer.Typer(no_args_is_help=True)
+gatea_cleanroom_app = typer.Typer(no_args_is_help=True)
+gatea_evidence_app = typer.Typer(no_args_is_help=True)
 
 app.add_typer(project_app, name="project")
 app.add_typer(artifact_app, name="artifact")
@@ -46,6 +63,9 @@ app.add_typer(baseline_app, name="baseline")
 app.add_typer(metrics_app, name="metrics")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(f3_app, name="f3")
+app.add_typer(gatea_app, name="gatea")
+gatea_app.add_typer(gatea_cleanroom_app, name="cleanroom")
+gatea_app.add_typer(gatea_evidence_app, name="evidence")
 
 
 def _fail(exc: Exception) -> None:
@@ -310,3 +330,253 @@ def f3_train() -> None:
     """Blocked F3 training command."""
 
     _f3(Operation.TRAIN_ON_F3)
+
+
+@gatea_app.command("status")
+def gatea_status() -> None:
+    """Show Gate-A tooling status."""
+
+    try:
+        root = gatea_root_from_env()
+        ensure_gatea_layout(root)
+        state = load_and_validate_project_state()
+        status = {
+            "gatea_root": str(root),
+            "gate_a_approved": state.gate_a.approved,
+            "gate_b_approved": state.gate_b.approved,
+            "mode": "controlled" if state.gate_a.approved else "tooling",
+        }
+    except Exception as exc:
+        _fail(exc)
+    console.print(json.dumps(status, indent=2))
+
+
+@gatea_app.command("verify-approval")
+def gatea_verify_approval(
+    operation: Annotated[str, typer.Option()] = Operation.DOWNLOAD_F3.value,
+) -> None:
+    """Validate the external Gate-A approval record."""
+
+    try:
+        root = gatea_root_from_env()
+        approval = validate_gatea_approval(root=root, operation=Operation(operation))
+    except Exception as exc:
+        _fail(exc)
+    console.print(approval.approval_id)
+
+
+@gatea_app.command("download")
+def gatea_download() -> None:
+    """Download the exact approved source package."""
+
+    try:
+        path = download_approved_source()
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(path))
+
+
+@gatea_app.command("snapshot-terms")
+def gatea_snapshot_terms(
+    project_page: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    license_page: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+) -> None:
+    """Register custodian-supplied terms snapshots."""
+
+    try:
+        path = snapshot_terms_from_files(project_page, license_page)
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(path))
+
+
+@gatea_app.command("manifest-source")
+def gatea_manifest_source(
+    package_dir: Annotated[Path, typer.Option(exists=True, file_okay=False)],
+) -> None:
+    """Generate a deterministic source-package manifest."""
+
+    try:
+        root = gatea_root_from_env()
+        paths = ensure_gatea_layout(root)
+        entries = build_manifest(package_dir)
+        json_path, _tsv_path = write_manifest(entries, paths["evidence"])
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(json_path))
+
+
+@gatea_app.command("extract-quarantine")
+def gatea_extract_quarantine(
+    archive: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+) -> None:
+    """Safely extract a source archive into quarantine."""
+
+    try:
+        root = gatea_root_from_env()
+        paths = ensure_gatea_layout(root)
+        output = extract_archive_to_quarantine(archive, paths["quarantine"], ArchiveLimits())
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(output))
+
+
+@gatea_app.command("classify")
+def gatea_classify(
+    classification_file: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    manifest: Annotated[Path, typer.Option(exists=True, dir_okay=False)] = Path(
+        "source_package_manifest.json"
+    ),
+) -> None:
+    """Validate final custodian classification coverage."""
+
+    try:
+        from mvp01.gatea.cleanroom import load_manifest, validate_classification_file
+
+        result = validate_classification_file(load_manifest(manifest), classification_file)
+    except Exception as exc:
+        _fail(exc)
+    console.print(json.dumps(result, indent=2, sort_keys=True))
+
+
+@gatea_app.command("prepare-clean-candidate")
+def gatea_prepare_clean_candidate(
+    quarantine_dir: Annotated[Path, typer.Option(exists=True, file_okay=False)],
+    manifest: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    classification_file: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+) -> None:
+    """Prepare a Gate-B-controlled clean candidate."""
+
+    try:
+        path = prepare_clean_candidate(
+            quarantine_dir=quarantine_dir,
+            manifest_path=manifest,
+            classification_file=classification_file,
+        )
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(path))
+
+
+@gatea_cleanroom_app.command("verify")
+def gatea_cleanroom_verify() -> None:
+    """Verify Gate-A clean-room controls."""
+
+    try:
+        path = verify_cleanroom()
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(path))
+
+
+@gatea_app.command("register-cbvs-inspection")
+def gatea_register_cbvs_inspection(
+    record: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+) -> None:
+    """Register a custodian CBVS inspection record."""
+
+    try:
+        output = register_cbvs_inspection(record)
+    except Exception as exc:
+        _fail(exc)
+    console.print(output.model_dump_json())
+
+
+@gatea_app.command("register-segy-export")
+def gatea_register_segy_export(
+    segy_file: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    record: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+) -> None:
+    """Register a custodian SEG-Y export record."""
+
+    try:
+        output = register_segy_export(segy_file, record)
+    except Exception as exc:
+        _fail(exc)
+    console.print(output.model_dump_json())
+
+
+@gatea_app.command("inspect-segy")
+def gatea_inspect_segy(
+    artifact_id: Annotated[str, typer.Option()],
+    segy_file: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    report: Annotated[Path, typer.Option()],
+) -> None:
+    """Inspect synthetic SEG-Y audit geometry."""
+
+    try:
+        inspection = inspect_synthetic_segy(artifact_id, segy_file, report)
+    except Exception as exc:
+        _fail(exc)
+    console.print(inspection.model_dump_json())
+
+
+@gatea_app.command("convert-zarr")
+def gatea_convert_zarr(
+    segy_artifact: Annotated[str, typer.Option()],
+    segy_file: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    zarr_artifact: Annotated[str, typer.Option()],
+) -> None:
+    """Convert a synthetic SEG-Y audit artifact to Zarr."""
+
+    try:
+        root = gatea_root_from_env()
+        paths = ensure_gatea_layout(root)
+        path = convert_synthetic_segy_to_zarr(
+            segy_artifact_id=segy_artifact,
+            segy_path=segy_file,
+            zarr_artifact_id=zarr_artifact,
+            output_root=paths["zarr_candidate"],
+        )
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(path))
+
+
+@gatea_app.command("validate-conversion")
+def gatea_validate_conversion(
+    segy_file: Annotated[Path, typer.Option(exists=True, dir_okay=False)],
+    zarr_path: Annotated[Path, typer.Option(exists=True, file_okay=False)],
+) -> None:
+    """Validate exact SEG-Y-to-Zarr conversion."""
+
+    try:
+        root = gatea_root_from_env()
+        paths = ensure_gatea_layout(root)
+        report = validate_conversion_exact(
+            segy_file,
+            zarr_path,
+            paths["reports"] / "conversion_integrity_report.json",
+        )
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(report))
+
+
+@gatea_evidence_app.command("build")
+def gatea_evidence_build() -> None:
+    """Build the Gate-A evidence bundle."""
+
+    try:
+        bundle, checksum = build_evidence_bundle()
+    except Exception as exc:
+        _fail(exc)
+    console.print(json.dumps({"bundle": str(bundle), "sha256": checksum}, indent=2))
+
+
+@gatea_app.command("closeout-report")
+def gatea_closeout_report() -> None:
+    """Generate the Gate-A close-out report."""
+
+    try:
+        path = write_closeout_report()
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(path))
+
+
+@gatea_app.command("release-to-developers")
+def gatea_release_to_developers() -> None:
+    """Gate A cannot release controlled data to developers."""
+
+    _f3(Operation.PUBLISH_F3_DERIVATIVES)

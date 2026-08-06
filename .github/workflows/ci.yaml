@@ -20,3 +20,5 @@ jobs:
       - run: uv run pytest --cov=src/mvp01 --cov-report=term-missing
       - run: docker build -t mvp01-phase0 .
       - run: docker run --rm mvp01-phase0 project status
+      - run: docker build -f Dockerfile.gatea -t mvp01-gatea .
+      - run: docker run --rm -e GATEA_ROOT=/gatea -v ${{ runner.temp }}/gatea:/gatea mvp01-gatea
