@@ -1,0 +1,21 @@
+dataset_id: synthetic-demo
+artifact_id: synthetic-reference-v1
+name: Deterministic synthetic seismic reference
+shape: [24, 40, 64]
+spacing: [25.0, 25.0, 0.004]
+origin: [0.0, 0.0, 0.0]
+seed: 101
+reflector_times: [14, 27, 43]
+dipping_reflector:
+  base_time: 20
+  inline_slope: 0.12
+  crossline_slope: 0.05
+fault:
+  crossline_index: 20
+  throw_samples: 4
+channel:
+  center_inline: 12
+  center_crossline: 20
+  radius: 6
+noise_std: 0.03
+created_by: phase0-cli

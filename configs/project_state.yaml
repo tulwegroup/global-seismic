@@ -1,0 +1,17 @@
+schema_version: "1.0"
+project_id: "mvp-01"
+project_version: "0.9"
+
+gate_a:
+  approved: false
+  approval_date: null
+  approved_by: []
+  approval_record_path: null
+  approval_record_sha256: null
+
+gate_b:
+  approved: false
+  approval_date: null
+  approved_by: []
+  approval_record_path: null
+  approval_record_sha256: null

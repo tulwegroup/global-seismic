@@ -1,0 +1,7 @@
+masks:
+  - artifact_id: synthetic-gap-mask-narrow-v1
+    width: 4
+    count: 2
+    border: 3
+    seed: 202
+    created_by: phase0-cli

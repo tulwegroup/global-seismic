@@ -1,0 +1,11 @@
+.git
+.venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+mlruns
+mlflow.db
+data/temporary
+data/**/f3*
+**/*secret*
+**/*.env
