@@ -15,3 +15,6 @@
 
 No model training, preprocessing, partitioning, baseline fitting or developer
 release is allowed in Gate A.
+
+Docker runtime verification is performed in CI using a synthetic external
+`GATEA_ROOT` mount and false gate state.
