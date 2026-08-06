@@ -19,6 +19,9 @@ or permit any seismic-data download.
 - `V2_Rights_and_NDA_Terms_Sheet.md`
 - `V2_Sealed_Container_Evaluation_Architecture.md`
 - `V2_Owner_Engagement_Authorization_Checklist.md`
+- `V2_Owner_Engagement_Authorization_and_Execution_Record.md`
+- `V2_Engagement_Evidence_Register.template.csv`
+- `V2_Engagement_Execution_Log.template.md`
 - `V2_Engagement_Decision_Gate.md`
 
 ## Control Boundary
@@ -49,4 +52,3 @@ Prohibited:
 3. Poseidon 3D public-fallback track.
 
 All candidates remain engagement candidates only.
-
