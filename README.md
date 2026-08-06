@@ -19,6 +19,8 @@ The project is packaged as `mvp01` and exposes a Typer CLI:
 ```bash
 uv run mvp01 project status
 uv run mvp01 synthetic generate --config configs/synthetic_dataset.yaml
+uv run mvp01 synthetic generate --config configs/synthetic_aoi_scenario.yaml
+uv run mvp01 benchmark create-mask --reference-artifact synthetic-aoi-reference-v1 --config configs/gap_masks_aoi.yaml
 uv run mvp01 benchmark create-mask --reference-artifact synthetic-reference-v1 --config configs/gap_masks.yaml
 uv run mvp01 benchmark apply-mask --reference-artifact synthetic-reference-v1 --mask-artifact synthetic-gap-mask-narrow-v1
 uv run mvp01 baseline run --method linear --observed-artifact synthetic-observed-narrow-v1 --mask-artifact synthetic-gap-mask-narrow-v1
@@ -48,3 +50,13 @@ Phase 0 validates only software governance, reproducibility, synthetic-data
 handling, provenance, artifact controls, basic interpolation mechanics and
 defined numerical metrics. It does not validate reconstruction performance on
 field seismic data or any geological interpretation capability.
+
+## AOI-Inspired Synthetic Scenarios
+
+`configs/synthetic_aoi_scenario.yaml` demonstrates a synthetic-only AOI
+analogue. It adds optional scenario controls for fold deformation, salt-like
+attenuation, stratigraphic wedge amplitude and localized noise scaling.
+
+These scenarios use `LOCAL_SYNTHETIC_CARTESIAN` coordinates and must not claim a
+real-world EPSG reference or derive from controlled seismic data. They are for
+software, workflow and benchmark-mechanics testing only.

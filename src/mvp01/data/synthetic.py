@@ -19,6 +19,7 @@ from mvp01.registry.store import append_record
 from .zarr_adapter import write_volume_zarr
 
 FloatArray = npt.NDArray[np.float32]
+BoolArray = npt.NDArray[np.bool_]
 
 
 def _ricker(points: int, width: float) -> FloatArray:
@@ -38,6 +39,111 @@ def _add_wavelet(
             volume[il, xl, sample] += np.float32(amp * value)
 
 
+def _section(config: dict[str, Any], name: str) -> dict[str, Any]:
+    section = config.get(name, {})
+    if not isinstance(section, dict):
+        raise ValueError(f"{name} must be a mapping.")
+    return section
+
+
+def _feature(config: dict[str, Any], name: str) -> dict[str, Any]:
+    scenario = _section(config, "scenario")
+    feature = scenario.get(name, {})
+    if not isinstance(feature, dict):
+        raise ValueError(f"scenario.{name} must be a mapping.")
+    return feature
+
+
+def _enabled(feature: dict[str, Any]) -> bool:
+    return bool(feature.get("enabled", False))
+
+
+def _fold_shift(config: dict[str, Any], il: int, xl: int) -> float:
+    fold = _feature(config, "fold")
+    if not _enabled(fold):
+        return 0.0
+    inline_term = (2.0 * np.pi * il) / float(fold["wavelength_inline"])
+    crossline_term = (2.0 * np.pi * xl) / float(fold["wavelength_crossline"])
+    return float(fold["amplitude_samples"]) * float(np.sin(inline_term + crossline_term))
+
+
+def _salt_norm(config: dict[str, Any], il: int, xl: int) -> float | None:
+    salt = _feature(config, "salt_body")
+    if not _enabled(salt):
+        return None
+    inline_radius = float(salt["radius_inline"])
+    crossline_radius = float(salt["radius_crossline"])
+    if inline_radius <= 0 or crossline_radius <= 0:
+        raise ValueError("Salt radii must be positive.")
+    return float(
+        ((il - float(salt["center_inline"])) / inline_radius) ** 2
+        + ((xl - float(salt["center_crossline"])) / crossline_radius) ** 2
+    )
+
+
+def _salt_rim_shift(config: dict[str, Any], il: int, xl: int) -> float:
+    salt = _feature(config, "salt_body")
+    norm = _salt_norm(config, il, xl)
+    if norm is None:
+        return 0.0
+    rim_width = float(salt.get("rim_width", 0.25))
+    if abs(norm - 1.0) <= rim_width:
+        return -float(salt.get("rim_uplift_samples", 0.0))
+    return 0.0
+
+
+def _wedge_bounds(config: dict[str, Any], il: int, xl: int, sample_count: int) -> tuple[int, int]:
+    wedge = _feature(config, "stratigraphic_wedge")
+    top = round(
+        float(wedge["top_sample"])
+        + float(wedge.get("inline_top_gradient", 0.0)) * il
+        + float(wedge.get("crossline_top_gradient", 0.0)) * xl
+    )
+    thickness = round(
+        float(wedge["thickness_at_origin"])
+        + float(wedge.get("inline_thickening", 0.0)) * il
+        + float(wedge.get("crossline_thickening", 0.0)) * xl
+    )
+    clipped_top = min(max(top, 0), sample_count)
+    clipped_bottom = min(max(top + max(thickness, 0), 0), sample_count)
+    return clipped_top, clipped_bottom
+
+
+def _apply_salt_attenuation(
+    volume: FloatArray, config: dict[str, Any], salt_mask: BoolArray
+) -> None:
+    salt = _feature(config, "salt_body")
+    if not _enabled(salt):
+        return
+    top = max(int(salt["top_sample"]), 0)
+    bottom = min(int(salt["bottom_sample"]), volume.shape[2])
+    if bottom <= top:
+        raise ValueError("Salt bottom_sample must be greater than top_sample.")
+    scale = np.float32(float(salt.get("amplitude_scale", 0.2)))
+    volume[salt_mask, top:bottom] *= scale
+
+
+def _apply_variable_noise(volume: FloatArray, config: dict[str, Any]) -> int:
+    noise_zones = _feature(config, "noise_zones")
+    zones = noise_zones.get("zones", [])
+    if not _enabled(noise_zones) or not isinstance(zones, list):
+        return 0
+    applied = 0
+    for zone in zones:
+        if not isinstance(zone, dict):
+            raise ValueError("scenario.noise_zones.zones entries must be mappings.")
+        il_start, il_stop = (int(value) for value in zone["inline_range"])
+        xl_start, xl_stop = (int(value) for value in zone["crossline_range"])
+        factor = np.float32(float(zone["amplitude_scale"]))
+        volume[
+            max(il_start, 0) : min(il_stop, volume.shape[0]),
+            max(xl_start, 0) : min(xl_stop, volume.shape[1]),
+            :,
+        ] *= factor
+        applied += 1
+    return applied
+
+
 def generate_array(config: dict[str, Any]) -> tuple[FloatArray, dict[str, Any]]:
     """Generate a deterministic synthetic seismic volume."""
 
@@ -49,11 +155,17 @@ def generate_array(config: dict[str, Any]) -> tuple[FloatArray, dict[str, Any]]:
     throw = int(config["fault"]["throw_samples"])
     fault_mask = np.zeros(shape[:2], dtype=bool)
     channel_mask = np.zeros(shape[:2], dtype=bool)
+    salt_mask = np.zeros(shape[:2], dtype=bool)
+    wedge_mask = np.zeros(shape, dtype=bool)
     for il in range(shape[0]):
         for xl in range(shape[1]):
             shift = throw if xl >= fault_xl else 0
+            shift += round(_fold_shift(config, il, xl) + _salt_rim_shift(config, il, xl))
             if xl in {fault_xl - 1, fault_xl}:
                 fault_mask[il, xl] = True
+            salt_norm = _salt_norm(config, il, xl)
+            if salt_norm is not None and salt_norm <= 1.0:
+                salt_mask[il, xl] = True
             for ridx, sample in enumerate(config["reflector_times"]):
                 _add_wavelet(volume, il, xl, int(sample) + shift, 1.0 - ridx * 0.15, wavelet)
             dip = config["dipping_reflector"]
@@ -73,10 +185,23 @@ def generate_array(config: dict[str, Any]) -> tuple[FloatArray, dict[str, Any]]:
                 top = max(center - 3, 0)
                 bottom = min(center + 4, shape[2])
                 volume[il, xl, top:bottom] *= np.float32(0.55)
+            wedge = _feature(config, "stratigraphic_wedge")
+            if _enabled(wedge):
+                top, bottom = _wedge_bounds(config, il, xl, shape[2])
+                if bottom > top:
+                    wedge_mask[il, xl, top:bottom] = True
+                    volume[il, xl, top:bottom] += np.float32(float(wedge["amplitude"]))
+    _apply_salt_attenuation(volume, config, salt_mask)
+    noise_zone_count = _apply_variable_noise(volume, config)
     volume += rng.normal(0.0, float(config["noise_std"]), size=shape).astype(np.float32)
+    scenario = _section(config, "scenario")
     facts = {
         "fault_mask_non_empty": bool(fault_mask.any()),
         "channel_mask_non_empty": bool(channel_mask.any()),
+        "salt_mask_non_empty": bool(salt_mask.any()),
+        "wedge_mask_non_empty": bool(wedge_mask.any()),
+        "noise_zone_count": noise_zone_count,
+        "scenario_kind": str(scenario.get("kind", "generic")),
         "wavelet_length": len(wavelet),
         "wavelet_sum": float(wavelet.sum()),
     }

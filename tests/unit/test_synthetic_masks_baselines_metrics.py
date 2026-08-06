@@ -39,6 +39,34 @@ def test_synthetic_is_deterministic_and_valid(isolated_project) -> None:  # type
     assert facts["channel_mask_non_empty"]
 
 
+def test_aoi_synthetic_scenario_is_deterministic_and_synthetic_only(
+    isolated_project,
+) -> None:  # type: ignore[no-untyped-def]
+    import yaml
+
+    with Path("configs/synthetic_aoi_scenario.yaml").open(encoding="utf-8") as handle:
+        config = yaml.safe_load(handle)
+    first, facts = generate_array(config)
+    second, _ = generate_array(config)
+    assert np.array_equal(first, second)
+    assert first.shape == (36, 48, 72)
+    assert np.isfinite(first).all()
+    assert facts["scenario_kind"] == "passive_margin_salt_and_channel"
+    assert facts["fault_mask_non_empty"]
+    assert facts["channel_mask_non_empty"]
+    assert facts["salt_mask_non_empty"]
+    assert facts["wedge_mask_non_empty"]
+    assert facts["noise_zone_count"] == 1
+
+    artifact_id = generate_from_config(Path("configs/synthetic_aoi_scenario.yaml"))
+    data, _ = read_volume_zarr(Path(f"data/synthetic/{artifact_id}.zarr"))
+    meta = read_metadata(Path(f"data/synthetic/{artifact_id}.metadata.json"))
+    assert data.shape == first.shape
+    assert meta.coordinate_reference == "LOCAL_SYNTHETIC_CARTESIAN"
+    assert meta.license_policy_id == "synthetic-phase0"
+    assert meta.derivation_category == "D4"
+
+
 def test_mask_observed_zarr_roundtrip(isolated_project) -> None:  # type: ignore[no-untyped-def]
     reference_id = generate_from_config(Path("configs/synthetic_dataset.yaml"))
     created = create_mask(reference_id, Path("configs/gap_masks.yaml"))

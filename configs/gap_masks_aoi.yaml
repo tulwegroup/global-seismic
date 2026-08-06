@@ -1,0 +1,7 @@
+masks:
+  - artifact_id: synthetic-aoi-gap-mask-wide-v1
+    width: 6
+    count: 2
+    border: 4
+    seed: 808
+    created_by: phase0-cli

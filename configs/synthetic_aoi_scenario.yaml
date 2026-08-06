@@ -1,0 +1,56 @@
+dataset_id: synthetic-aoi-demo
+artifact_id: synthetic-aoi-reference-v1
+name: AOI-inspired deterministic synthetic seismic reference
+shape: [36, 48, 72]
+spacing: [25.0, 25.0, 0.004]
+origin: [0.0, 0.0, 0.0]
+seed: 707
+reflector_times: [12, 25, 44, 58]
+dipping_reflector:
+  base_time: 18
+  inline_slope: 0.08
+  crossline_slope: 0.04
+fault:
+  crossline_index: 24
+  throw_samples: 5
+channel:
+  center_inline: 18
+  center_crossline: 28
+  radius: 7
+noise_std: 0.025
+scenario:
+  kind: passive_margin_salt_and_channel
+  aoi_label: synthetic-only Gulf-style passive margin analogue
+  description: Synthetic AOI analogue; not derived from real seismic or controlled data.
+  fold:
+    enabled: true
+    amplitude_samples: 3.0
+    wavelength_inline: 28.0
+    wavelength_crossline: 40.0
+  salt_body:
+    enabled: true
+    center_inline: 14
+    center_crossline: 16
+    radius_inline: 6
+    radius_crossline: 9
+    top_sample: 16
+    bottom_sample: 56
+    amplitude_scale: 0.18
+    rim_uplift_samples: 4
+    rim_width: 0.3
+  stratigraphic_wedge:
+    enabled: true
+    top_sample: 34
+    thickness_at_origin: 4
+    inline_top_gradient: 0.04
+    crossline_top_gradient: 0.02
+    inline_thickening: 0.12
+    crossline_thickening: 0.08
+    amplitude: 0.22
+  noise_zones:
+    enabled: true
+    zones:
+      - inline_range: [20, 34]
+        crossline_range: [30, 46]
+        amplitude_scale: 1.2
+created_by: phase0-cli
