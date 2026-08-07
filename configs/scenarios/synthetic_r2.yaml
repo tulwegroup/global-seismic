@@ -1,0 +1,60 @@
+dataset_id: synthetic-r2-demo
+artifact_id: synthetic-r2-reference-v1
+name: Synthetic R2 mature faulted rift reference
+scenario_id: synthetic-r2
+family: Synthetic-R2
+difficulty: hard
+aoi:
+  name: Synthetic Mature Faulted Rift
+  coordinate_reference: LOCAL_SYNTHETIC_CARTESIAN
+  extent_m: [1000.0, 1200.0]
+  depth_or_time_domain: time
+geological_context:
+  province_type: rift_basin
+  structural_style: multi_fault_extensional
+  depositional_system: syn_rift_clastic
+  complexity: hard
+shape: [40, 48, 72]
+spacing: [25.0, 25.0, 0.004]
+origin: [0.0, 0.0, 0.0]
+seed: 1202
+reflector_times: [10, 23, 39, 58]
+dipping_reflector:
+  base_time: 16
+  inline_slope: 0.2
+  crossline_slope: 0.08
+fault:
+  crossline_index: 23
+  throw_samples: 7
+channel:
+  center_inline: 24
+  center_crossline: 30
+  radius: 7
+noise_std: 0.035
+scenario:
+  kind: mature_faulted_rift
+  aoi_label: synthetic-only mature rift analogue
+  description: Synthetic mature rift analogue; not derived from real seismic.
+  fold:
+    enabled: true
+    amplitude_samples: 2.0
+    wavelength_inline: 32.0
+    wavelength_crossline: 46.0
+  salt_body:
+    enabled: false
+  stratigraphic_wedge:
+    enabled: true
+    top_sample: 28
+    thickness_at_origin: 4
+    inline_top_gradient: 0.03
+    crossline_top_gradient: 0.02
+    inline_thickening: 0.16
+    crossline_thickening: 0.06
+    amplitude: 0.22
+  noise_zones:
+    enabled: true
+    zones:
+      - inline_range: [24, 38]
+        crossline_range: [28, 46]
+        amplitude_scale: 1.18
+created_by: phase0-cli

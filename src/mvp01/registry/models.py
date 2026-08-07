@@ -34,6 +34,7 @@ class ArtifactType(StrEnum):
     REFERENCE_VOLUME = "reference_volume"
     OBSERVED_VOLUME = "observed_volume"
     GAP_MASK = "gap_mask"
+    TRUTH_MASK = "truth_mask"
     PREDICTION_VOLUME = "prediction_volume"
     UNCERTAINTY_VOLUME = "uncertainty_volume"
     MODEL_CHECKPOINT = "model_checkpoint"

@@ -1,0 +1,56 @@
+dataset_id: synthetic-ft1-demo
+artifact_id: synthetic-ft1-reference-v1
+name: Synthetic FT1 fold-thrust reference
+scenario_id: synthetic-ft1
+family: Synthetic-FT1
+difficulty: hard
+aoi:
+  name: Synthetic Fold-Thrust Analogue
+  coordinate_reference: LOCAL_SYNTHETIC_CARTESIAN
+  extent_m: [900.0, 1100.0]
+  depth_or_time_domain: time
+geological_context:
+  province_type: fold_thrust_belt
+  structural_style: compressional_fold_fault
+  depositional_system: deformed_siliciclastic
+  complexity: hard
+shape: [36, 44, 72]
+spacing: [25.0, 25.0, 0.004]
+origin: [0.0, 0.0, 0.0]
+seed: 1404
+reflector_times: [12, 26, 42, 59]
+dipping_reflector:
+  base_time: 20
+  inline_slope: -0.03
+  crossline_slope: 0.07
+fault:
+  crossline_index: 18
+  throw_samples: -4
+channel:
+  center_inline: 22
+  center_crossline: 26
+  radius: 5
+noise_std: 0.03
+scenario:
+  kind: fold_thrust
+  aoi_label: synthetic-only fold-thrust analogue
+  description: Synthetic fold-thrust analogue; not derived from real seismic.
+  fold:
+    enabled: true
+    amplitude_samples: 5.0
+    wavelength_inline: 24.0
+    wavelength_crossline: 32.0
+  salt_body:
+    enabled: false
+  stratigraphic_wedge:
+    enabled: true
+    top_sample: 36
+    thickness_at_origin: 3
+    inline_top_gradient: -0.02
+    crossline_top_gradient: 0.03
+    inline_thickening: 0.05
+    crossline_thickening: 0.04
+    amplitude: 0.12
+  noise_zones:
+    enabled: false
+created_by: phase0-cli

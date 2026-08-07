@@ -144,6 +144,56 @@ def _apply_variable_noise(volume: FloatArray, config: dict[str, Any]) -> int:
     return applied
 
 
+def generate_truth_layers(config: dict[str, Any]) -> dict[str, BoolArray]:
+    """Generate deterministic truth masks for synthetic scenario features."""
+
+    shape = tuple(int(v) for v in config["shape"])
+    fault_xl = int(config["fault"]["crossline_index"])
+    throw = int(config["fault"]["throw_samples"])
+    fault = np.zeros(shape, dtype=bool)
+    channel_layer = np.zeros(shape, dtype=bool)
+    salt = np.zeros(shape, dtype=bool)
+    wedge_layer = np.zeros(shape, dtype=bool)
+    for il in range(shape[0]):
+        for xl in range(shape[1]):
+            shift = throw if xl >= fault_xl else 0
+            shift += round(_fold_shift(config, il, xl) + _salt_rim_shift(config, il, xl))
+            if xl in {fault_xl - 1, fault_xl}:
+                fault[il, xl, :] = True
+            dip = config["dipping_reflector"]
+            center = round(
+                float(dip["base_time"])
+                + float(dip["inline_slope"]) * il
+                + float(dip["crossline_slope"]) * xl
+                + shift
+            )
+            channel = config["channel"]
+            dist = np.hypot(
+                il - int(channel["center_inline"]), xl - int(channel["center_crossline"])
+            )
+            if dist <= float(channel["radius"]):
+                top = max(center - 3, 0)
+                bottom = min(center + 4, shape[2])
+                channel_layer[il, xl, top:bottom] = True
+            salt_norm = _salt_norm(config, il, xl)
+            salt_config = _feature(config, "salt_body")
+            if salt_norm is not None and salt_norm <= 1.0:
+                top = max(int(salt_config["top_sample"]), 0)
+                bottom = min(int(salt_config["bottom_sample"]), shape[2])
+                salt[il, xl, top:bottom] = True
+            wedge = _feature(config, "stratigraphic_wedge")
+            if _enabled(wedge):
+                top, bottom = _wedge_bounds(config, il, xl, shape[2])
+                if bottom > top:
+                    wedge_layer[il, xl, top:bottom] = True
+    return {
+        "fault": fault,
+        "channel": channel_layer,
+        "salt": salt,
+        "wedge": wedge_layer,
+    }
+
+
 def generate_array(config: dict[str, Any]) -> tuple[FloatArray, dict[str, Any]]:
     """Generate a deterministic synthetic seismic volume."""
 
@@ -208,7 +258,47 @@ def generate_array(config: dict[str, Any]) -> tuple[FloatArray, dict[str, Any]]:
     return volume.astype(np.float32), facts
 
 
-def generate_from_config(config_path: Path) -> str:
+def _write_truth_layers(
+    *,
+    config: dict[str, Any],
+    dataset_id: str,
+    reference_artifact_id: str,
+    created_by: str,
+    spacing: tuple[float, float, float],
+    origin: tuple[float, float, float],
+) -> tuple[list[str], dict[str, str]]:
+    truth_layers = generate_truth_layers(config)
+    truth_ids: list[str] = []
+    checksums: dict[str, str] = {}
+    for truth_name, truth_array in truth_layers.items():
+        if not truth_array.any():
+            continue
+        artifact_id = f"{reference_artifact_id}-{truth_name}-truth-v1"
+        out_path = Path("data/synthetic") / f"{artifact_id}.zarr"
+        metadata_path = Path("data/synthetic") / f"{artifact_id}.metadata.json"
+        write_volume_zarr(
+            array=truth_array,
+            artifact_id=artifact_id,
+            dataset_id=dataset_id,
+            name=f"{truth_name.title()} truth mask {artifact_id}",
+            path=out_path,
+            metadata_path=metadata_path,
+            spacing=spacing,
+            origin=origin,
+            data_type="bool",
+            fill_value=False,
+            amplitude_status="not_applicable",
+            license_policy_id="synthetic-phase0",
+            derivation_category="D4",
+            created_by=created_by,
+        )
+        checksum, _ = canonical_sha256(out_path)
+        truth_ids.append(artifact_id)
+        checksums[artifact_id] = checksum
+    return truth_ids, checksums
+
+
+def generate_from_config(config_path: Path, *, include_truth: bool = False) -> str | list[str]:
     """Generate, register and provenance a synthetic reference artifact."""
 
     check_permission(Operation.USE_SYNTHETIC, caller="synthetic.generate")
@@ -235,12 +325,26 @@ def generate_from_config(config_path: Path) -> str:
         created_by=str(config["created_by"]),
     )
     checksum, _ = canonical_sha256(out_path)
+    artifact_checksums = {artifact_id: checksum}
+    output_artifact_ids = [artifact_id]
+    truth_ids: list[str] = []
+    if include_truth:
+        truth_ids, truth_checksums = _write_truth_layers(
+            config=config,
+            dataset_id=dataset_id,
+            reference_artifact_id=artifact_id,
+            created_by=str(config["created_by"]),
+            spacing=tuple(float(v) for v in config["spacing"]),  # type: ignore[arg-type]
+            origin=tuple(float(v) for v in config["origin"]),  # type: ignore[arg-type]
+        )
+        output_artifact_ids.extend(truth_ids)
+        artifact_checksums.update(truth_checksums)
     event = append_event(
         operation="synthetic.generate",
         input_artifact_ids=[],
-        output_artifact_ids=[artifact_id],
+        output_artifact_ids=output_artifact_ids,
         config_paths=[config_path],
-        artifact_checksums={artifact_id: checksum},
+        artifact_checksums=artifact_checksums,
         details=facts,
     )
     append_record(
@@ -256,4 +360,22 @@ def generate_from_config(config_path: Path) -> str:
         created_by=str(config["created_by"]),
         provenance_event_id=event.event_id,
     )
+    for truth_id in truth_ids:
+        truth_path = Path("data/synthetic") / f"{truth_id}.zarr"
+        truth_metadata_path = Path("data/synthetic") / f"{truth_id}.metadata.json"
+        append_record(
+            artifact_id=truth_id,
+            dataset_id=dataset_id,
+            artifact_type=ArtifactType.TRUTH_MASK,
+            source_type=SourceType.SYNTHETIC,
+            control_class=ControlClass.UNRESTRICTED,
+            path=truth_path,
+            metadata_path=truth_metadata_path,
+            license_policy_id="synthetic-phase0",
+            derivation_category="D4",
+            created_by=str(config["created_by"]),
+            provenance_event_id=event.event_id,
+        )
+    if include_truth:
+        return output_artifact_ids
     return artifact_id

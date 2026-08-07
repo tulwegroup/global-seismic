@@ -1,0 +1,1 @@
+"""Synthetic AOI scenario support."""

@@ -1,0 +1,57 @@
+dataset_id: synthetic-c1-demo
+artifact_id: synthetic-c1-reference-v1
+name: Synthetic C1 channelized clastic reference
+scenario_id: synthetic-c1
+family: Synthetic-C1
+difficulty: moderate
+aoi:
+  name: Synthetic Channelized Clastic System
+  coordinate_reference: LOCAL_SYNTHETIC_CARTESIAN
+  extent_m: [1100.0, 1300.0]
+  depth_or_time_domain: time
+geological_context:
+  province_type: clastic_basin
+  structural_style: low_relief_faulted
+  depositional_system: channelized_clastic
+  complexity: moderate
+shape: [44, 52, 72]
+spacing: [25.0, 25.0, 0.004]
+origin: [0.0, 0.0, 0.0]
+seed: 1505
+reflector_times: [13, 25, 41, 56]
+dipping_reflector:
+  base_time: 18
+  inline_slope: 0.04
+  crossline_slope: 0.03
+fault:
+  crossline_index: 34
+  throw_samples: 3
+channel:
+  center_inline: 24
+  center_crossline: 25
+  radius: 11
+noise_std: 0.024
+scenario:
+  kind: channelized_clastic
+  aoi_label: synthetic-only channelized clastic analogue
+  description: Synthetic channelized clastic analogue; not derived from real seismic.
+  fold:
+    enabled: false
+  salt_body:
+    enabled: false
+  stratigraphic_wedge:
+    enabled: true
+    top_sample: 32
+    thickness_at_origin: 4
+    inline_top_gradient: 0.01
+    crossline_top_gradient: 0.01
+    inline_thickening: 0.04
+    crossline_thickening: 0.02
+    amplitude: 0.16
+  noise_zones:
+    enabled: true
+    zones:
+      - inline_range: [18, 40]
+        crossline_range: [12, 38]
+        amplitude_scale: 1.1
+created_by: phase0-cli

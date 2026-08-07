@@ -1,0 +1,60 @@
+dataset_id: synthetic-pm1-demo
+artifact_id: synthetic-pm1-reference-v1
+name: Synthetic PM1 passive margin reference
+scenario_id: synthetic-pm1
+family: Synthetic-PM1
+difficulty: moderate
+aoi:
+  name: Synthetic Passive Margin Analogue
+  coordinate_reference: LOCAL_SYNTHETIC_CARTESIAN
+  extent_m: [1200.0, 1300.0]
+  depth_or_time_domain: time
+geological_context:
+  province_type: passive_margin
+  structural_style: listric_fault_and_clinoform_analogue
+  depositional_system: prograding_clastic_margin
+  complexity: moderate
+shape: [40, 52, 72]
+spacing: [30.0, 25.0, 0.004]
+origin: [0.0, 0.0, 0.0]
+seed: 1303
+reflector_times: [14, 28, 43, 60]
+dipping_reflector:
+  base_time: 19
+  inline_slope: 0.05
+  crossline_slope: 0.16
+fault:
+  crossline_index: 31
+  throw_samples: 4
+channel:
+  center_inline: 26
+  center_crossline: 35
+  radius: 8
+noise_std: 0.026
+scenario:
+  kind: passive_margin
+  aoi_label: synthetic-only passive margin analogue
+  description: Synthetic passive margin analogue; not derived from real seismic.
+  fold:
+    enabled: true
+    amplitude_samples: 1.5
+    wavelength_inline: 44.0
+    wavelength_crossline: 60.0
+  salt_body:
+    enabled: false
+  stratigraphic_wedge:
+    enabled: true
+    top_sample: 30
+    thickness_at_origin: 5
+    inline_top_gradient: 0.01
+    crossline_top_gradient: 0.06
+    inline_thickening: 0.03
+    crossline_thickening: 0.14
+    amplitude: 0.2
+  noise_zones:
+    enabled: true
+    zones:
+      - inline_range: [4, 16]
+        crossline_range: [34, 50]
+        amplitude_scale: 1.12
+created_by: phase0-cli

@@ -1,0 +1,20 @@
+queries:
+  - text: What synthetic scenarios are available?
+    intent: list_scenarios
+  - text: Describe synthetic-r1.
+    intent: describe_scenario
+    scenario_id: synthetic-r1
+  - text: Describe synthetic-s1.
+    intent: describe_scenario
+    scenario_id: synthetic-s1
+  - text: Compare synthetic-r1 and synthetic-s1.
+    intent: compare_scenarios
+    left_scenario_id: synthetic-r1
+    right_scenario_id: synthetic-s1
+  - text: Generate synthetic-s1.
+    intent: generate_scenario
+    scenario_id: synthetic-s1
+  - text: Show provenance for the synthetic reference.
+    intent: show_provenance
+  - text: Can I run F3?
+    intent: check_permission

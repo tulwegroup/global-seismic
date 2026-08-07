@@ -114,3 +114,26 @@ def test_cli_rejects_raw_path_options(isolated_project) -> None:  # type: ignore
     runner = CliRunner()
     result = runner.invoke(app, ["baseline", "run", "--path", "data/fake"])
     assert result.exit_code != 0
+
+
+def test_cli_scenario_workflow(isolated_project) -> None:  # type: ignore[no-untyped-def]
+    runner = CliRunner()
+    result = runner.invoke(app, ["scenario", "list"])
+    assert result.exit_code == 0
+    assert "synthetic-s1" in result.stdout
+
+    result = runner.invoke(app, ["scenario", "show", "synthetic-s1"])
+    assert result.exit_code == 0
+    assert "Salt-Influenced Basin" in result.stdout
+
+    result = runner.invoke(app, ["scenario", "explain", "synthetic-s1"])
+    assert result.exit_code == 0
+    assert "synthetic-only" in result.stdout
+
+    result = runner.invoke(app, ["scenario", "compare", "synthetic-r1", "synthetic-s1"])
+    assert result.exit_code == 0
+    assert "differences" in result.stdout
+
+    result = runner.invoke(app, ["scenario", "generate", "synthetic-s1"])
+    assert result.exit_code == 0, result.stderr
+    assert "synthetic-aoi-reference-v1-fault-truth-v1" in result.stdout

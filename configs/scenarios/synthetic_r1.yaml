@@ -1,0 +1,53 @@
+dataset_id: synthetic-r1-demo
+artifact_id: synthetic-r1-reference-v1
+name: Synthetic R1 simple rift reference
+scenario_id: synthetic-r1
+family: Synthetic-R1
+difficulty: easy
+aoi:
+  name: Synthetic Simple Rift Basin
+  coordinate_reference: LOCAL_SYNTHETIC_CARTESIAN
+  extent_m: [800.0, 1000.0]
+  depth_or_time_domain: time
+geological_context:
+  province_type: rift_basin
+  structural_style: extensional
+  depositional_system: siliciclastic
+  complexity: easy
+shape: [32, 40, 64]
+spacing: [25.0, 25.0, 0.004]
+origin: [0.0, 0.0, 0.0]
+seed: 1101
+reflector_times: [12, 24, 40, 52]
+dipping_reflector:
+  base_time: 18
+  inline_slope: 0.14
+  crossline_slope: 0.03
+fault:
+  crossline_index: 20
+  throw_samples: 4
+channel:
+  center_inline: 18
+  center_crossline: 24
+  radius: 5
+noise_std: 0.018
+scenario:
+  kind: simple_rift
+  aoi_label: synthetic-only rift analogue
+  description: Synthetic rift analogue; not derived from real seismic.
+  fold:
+    enabled: false
+  salt_body:
+    enabled: false
+  stratigraphic_wedge:
+    enabled: true
+    top_sample: 30
+    thickness_at_origin: 2
+    inline_top_gradient: 0.02
+    crossline_top_gradient: 0.01
+    inline_thickening: 0.08
+    crossline_thickening: 0.02
+    amplitude: 0.14
+  noise_zones:
+    enabled: false
+created_by: phase0-cli

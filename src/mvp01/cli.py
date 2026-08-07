@@ -24,6 +24,15 @@ from mvp01.provenance.checksums import canonical_sha256
 from mvp01.provenance.ledger import append_event, read_events, verify_ledger
 from mvp01.registry.models import ArtifactType, ControlClass, SourceType
 from mvp01.registry.store import append_record, get_record, read_records, resolve_artifact
+from mvp01.scenario.service import (
+    scenario_compare_response,
+    scenario_explain_response,
+    scenario_generate_response,
+    scenario_list_response,
+    scenario_show_response,
+    to_pretty_json,
+    validate_scenario_config,
+)
 
 console = Console()
 err_console = Console(stderr=True)
@@ -32,6 +41,7 @@ app = typer.Typer(no_args_is_help=True)
 project_app = typer.Typer(no_args_is_help=True)
 artifact_app = typer.Typer(no_args_is_help=True)
 synthetic_app = typer.Typer(no_args_is_help=True)
+scenario_app = typer.Typer(no_args_is_help=True)
 benchmark_app = typer.Typer(no_args_is_help=True)
 baseline_app = typer.Typer(no_args_is_help=True)
 metrics_app = typer.Typer(no_args_is_help=True)
@@ -41,6 +51,7 @@ f3_app = typer.Typer(no_args_is_help=True)
 app.add_typer(project_app, name="project")
 app.add_typer(artifact_app, name="artifact")
 app.add_typer(synthetic_app, name="synthetic")
+app.add_typer(scenario_app, name="scenario")
 app.add_typer(benchmark_app, name="benchmark")
 app.add_typer(baseline_app, name="baseline")
 app.add_typer(metrics_app, name="metrics")
@@ -175,6 +186,72 @@ def synthetic_generate(config: Annotated[Path, typer.Option(exists=True, dir_oka
     except Exception as exc:
         _fail(exc)
     console.print(artifact_id)
+
+
+@scenario_app.command("list")
+def scenario_list() -> None:
+    """List registered synthetic AOI scenarios."""
+
+    try:
+        response = scenario_list_response()
+    except Exception as exc:
+        _fail(exc)
+    console.print(to_pretty_json(response))
+
+
+@scenario_app.command("show")
+def scenario_show(scenario_id: str) -> None:
+    """Show a registered synthetic AOI scenario."""
+
+    try:
+        response = scenario_show_response(scenario_id)
+    except Exception as exc:
+        _fail(exc)
+    console.print(to_pretty_json(response))
+
+
+@scenario_app.command("explain")
+def scenario_explain(scenario_id: str) -> None:
+    """Explain a synthetic AOI scenario in chat-ready language."""
+
+    try:
+        response = scenario_explain_response(scenario_id)
+    except Exception as exc:
+        _fail(exc)
+    console.print(to_pretty_json(response))
+
+
+@scenario_app.command("validate")
+def scenario_validate(config: Annotated[Path, typer.Option(exists=True, dir_okay=False)]) -> None:
+    """Validate a synthetic AOI scenario contract."""
+
+    try:
+        parsed = validate_scenario_config(config)
+    except Exception as exc:
+        _fail(exc)
+    console.print(parsed.model_dump_json(indent=2))
+
+
+@scenario_app.command("generate")
+def scenario_generate(scenario_id: str) -> None:
+    """Generate a registered scenario and its truth masks."""
+
+    try:
+        response = scenario_generate_response(scenario_id)
+    except Exception as exc:
+        _fail(exc)
+    console.print(to_pretty_json(response))
+
+
+@scenario_app.command("compare")
+def scenario_compare(left_id: str, right_id: str) -> None:
+    """Compare two registered synthetic AOI scenarios."""
+
+    try:
+        response = scenario_compare_response(left_id, right_id)
+    except Exception as exc:
+        _fail(exc)
+    console.print(to_pretty_json(response))
 
 
 @benchmark_app.command("create-mask")

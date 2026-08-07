@@ -20,6 +20,9 @@ The project is packaged as `mvp01` and exposes a Typer CLI:
 uv run mvp01 project status
 uv run mvp01 synthetic generate --config configs/synthetic_dataset.yaml
 uv run mvp01 synthetic generate --config configs/synthetic_aoi_scenario.yaml
+uv run mvp01 scenario list
+uv run mvp01 scenario explain synthetic-s1
+uv run mvp01 scenario generate synthetic-s1
 uv run mvp01 benchmark create-mask --reference-artifact synthetic-aoi-reference-v1 --config configs/gap_masks_aoi.yaml
 uv run mvp01 benchmark create-mask --reference-artifact synthetic-reference-v1 --config configs/gap_masks.yaml
 uv run mvp01 benchmark apply-mask --reference-artifact synthetic-reference-v1 --mask-artifact synthetic-gap-mask-narrow-v1

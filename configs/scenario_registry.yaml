@@ -1,0 +1,31 @@
+scenarios:
+  - scenario_id: synthetic-r1
+    family: Synthetic-R1
+    title: Simple Rift Basin
+    config_path: configs/scenarios/synthetic_r1.yaml
+    description: Synthetic extensional rift basin with tilted reflectors and a main normal fault.
+  - scenario_id: synthetic-r2
+    family: Synthetic-R2
+    title: Mature Faulted Rift
+    config_path: configs/scenarios/synthetic_r2.yaml
+    description: Synthetic mature rift analogue with stronger fault throw, wedge growth and channels.
+  - scenario_id: synthetic-pm1
+    family: Synthetic-PM1
+    title: Passive Margin Analogue
+    config_path: configs/scenarios/synthetic_pm1.yaml
+    description: Synthetic passive-margin analogue with progradational wedge and localized noise.
+  - scenario_id: synthetic-ft1
+    family: Synthetic-FT1
+    title: Fold-Thrust Analogue
+    config_path: configs/scenarios/synthetic_ft1.yaml
+    description: Synthetic fold-thrust analogue using strong fold deformation and compressed structure.
+  - scenario_id: synthetic-s1
+    family: Synthetic-S1
+    title: Salt-Influenced Basin
+    config_path: configs/synthetic_aoi_scenario.yaml
+    description: Synthetic salt-influenced basin analogue with salt-like attenuation, rim uplift and channels.
+  - scenario_id: synthetic-c1
+    family: Synthetic-C1
+    title: Channelized Clastic System
+    config_path: configs/scenarios/synthetic_c1.yaml
+    description: Synthetic channelized clastic system with broad channel attenuation and variable noise.

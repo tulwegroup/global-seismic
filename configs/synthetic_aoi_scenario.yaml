@@ -1,6 +1,19 @@
 dataset_id: synthetic-aoi-demo
 artifact_id: synthetic-aoi-reference-v1
 name: AOI-inspired deterministic synthetic seismic reference
+scenario_id: synthetic-s1
+family: Synthetic-S1
+difficulty: moderate
+aoi:
+  name: Synthetic Salt-Influenced Basin Analogue
+  coordinate_reference: LOCAL_SYNTHETIC_CARTESIAN
+  extent_m: [900.0, 1200.0]
+  depth_or_time_domain: time
+geological_context:
+  province_type: salt_influenced_basin
+  structural_style: salt_drape_and_faulting
+  depositional_system: mixed_clastic
+  complexity: moderate
 shape: [36, 48, 72]
 spacing: [25.0, 25.0, 0.004]
 origin: [0.0, 0.0, 0.0]

@@ -29,7 +29,9 @@ The optional `scenario` block adds:
 Example:
 
 ```bash
-uv run mvp01 synthetic generate --config configs/synthetic_aoi_scenario.yaml
+uv run mvp01 scenario list
+uv run mvp01 scenario explain synthetic-s1
+uv run mvp01 scenario generate synthetic-s1
 ```
 
 ## AOI Boundary
@@ -46,6 +48,17 @@ An AOI scenario may use public, non-controlled, high-level descriptors such as
 
 All synthetic AOI artifacts remain unrestricted D4 synthetic artifacts with
 `LOCAL_SYNTHETIC_CARTESIAN` coordinates.
+
+## Scenario Families
+
+The initial registry contains six synthetic families:
+
+- `synthetic-r1`: simple rift basin
+- `synthetic-r2`: mature faulted rift
+- `synthetic-pm1`: passive margin analogue
+- `synthetic-ft1`: fold-thrust analogue
+- `synthetic-s1`: salt-influenced basin
+- `synthetic-c1`: channelized clastic system
 
 ## Testing Workflow
 
