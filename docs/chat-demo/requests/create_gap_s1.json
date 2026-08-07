@@ -1,0 +1,7 @@
+{
+  "intent": "create_gap",
+  "reference_artifact_id": "synthetic-aoi-reference-v1",
+  "gap_width": 8,
+  "gap_count": 1,
+  "seed": 1234
+}

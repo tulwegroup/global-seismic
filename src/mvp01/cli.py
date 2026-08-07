@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
+from mvp01.aurora.commands import execute_query
 from mvp01.baselines.interface import BaselineInterpolator
 from mvp01.baselines.linear import LinearInterpolator
 from mvp01.baselines.nearest import NearestInterpolator
@@ -24,6 +25,8 @@ from mvp01.provenance.checksums import canonical_sha256
 from mvp01.provenance.ledger import append_event, read_events, verify_ledger
 from mvp01.registry.models import ArtifactType, ControlClass, SourceType
 from mvp01.registry.store import append_record, get_record, read_records, resolve_artifact
+from mvp01.scenario.query import QueryRequest
+from mvp01.scenario.render import render_slice
 from mvp01.scenario.service import (
     scenario_compare_response,
     scenario_explain_response,
@@ -42,6 +45,7 @@ project_app = typer.Typer(no_args_is_help=True)
 artifact_app = typer.Typer(no_args_is_help=True)
 synthetic_app = typer.Typer(no_args_is_help=True)
 scenario_app = typer.Typer(no_args_is_help=True)
+aurora_app = typer.Typer(no_args_is_help=True)
 benchmark_app = typer.Typer(no_args_is_help=True)
 baseline_app = typer.Typer(no_args_is_help=True)
 metrics_app = typer.Typer(no_args_is_help=True)
@@ -52,6 +56,7 @@ app.add_typer(project_app, name="project")
 app.add_typer(artifact_app, name="artifact")
 app.add_typer(synthetic_app, name="synthetic")
 app.add_typer(scenario_app, name="scenario")
+app.add_typer(aurora_app, name="aurora")
 app.add_typer(benchmark_app, name="benchmark")
 app.add_typer(baseline_app, name="baseline")
 app.add_typer(metrics_app, name="metrics")
@@ -252,6 +257,39 @@ def scenario_compare(left_id: str, right_id: str) -> None:
     except Exception as exc:
         _fail(exc)
     console.print(to_pretty_json(response))
+
+
+@scenario_app.command("render")
+def scenario_render(
+    artifact_id: Annotated[str, typer.Argument()],
+    axis: Annotated[str, typer.Option()] = "inline",
+    index: Annotated[int | None, typer.Option()] = None,
+    overlay_artifact: Annotated[str | None, typer.Option()] = None,
+) -> None:
+    """Render a diagnostic PNG slice with an optional truth-mask overlay."""
+
+    try:
+        path = render_slice(
+            artifact_id,
+            axis=axis,
+            index=index,
+            overlay_artifact_id=overlay_artifact,
+        )
+    except Exception as exc:
+        _fail(exc)
+    console.print(str(path))
+
+
+@aurora_app.command("run")
+def aurora_run(request: Annotated[Path, typer.Option(exists=True, dir_okay=False)]) -> None:
+    """Run a structured Aurora QueryRequest JSON file."""
+
+    try:
+        parsed = QueryRequest.model_validate_json(request.read_text(encoding="utf-8"))
+        result = execute_query(parsed)
+    except Exception as exc:
+        _fail(exc)
+    console.print(result.model_dump_json(indent=2))
 
 
 @benchmark_app.command("create-mask")

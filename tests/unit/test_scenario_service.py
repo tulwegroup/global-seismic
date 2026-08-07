@@ -74,6 +74,7 @@ def test_chat_ready_query_contracts() -> None:
     result = QueryResult(
         intent=QueryIntent.DESCRIBE_SCENARIO,
         status="ok",
-        payload={"scenario_id": "synthetic-s1"},
+        machine_result={"scenario_id": "synthetic-s1"},
+        human_explanation="Synthetic scenario described.",
     )
-    assert result.payload["scenario_id"] == "synthetic-s1"
+    assert result.machine_result["scenario_id"] == "synthetic-s1"

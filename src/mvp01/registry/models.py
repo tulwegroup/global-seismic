@@ -37,6 +37,7 @@ class ArtifactType(StrEnum):
     TRUTH_MASK = "truth_mask"
     PREDICTION_VOLUME = "prediction_volume"
     UNCERTAINTY_VOLUME = "uncertainty_volume"
+    RENDERED_IMAGE = "rendered_image"
     MODEL_CHECKPOINT = "model_checkpoint"
     CONFIGURATION = "configuration"
     MANIFEST = "manifest"

@@ -137,3 +137,16 @@ def test_cli_scenario_workflow(isolated_project) -> None:  # type: ignore[no-unt
     result = runner.invoke(app, ["scenario", "generate", "synthetic-s1"])
     assert result.exit_code == 0, result.stderr
     assert "synthetic-aoi-reference-v1-fault-truth-v1" in result.stdout
+
+    result = runner.invoke(
+        app,
+        [
+            "scenario",
+            "render",
+            "synthetic-aoi-reference-v1",
+            "--overlay-artifact",
+            "synthetic-aoi-reference-v1-fault-truth-v1",
+        ],
+    )
+    assert result.exit_code == 0, result.stderr
+    assert "render-synthetic-aoi-reference-v1" in result.stdout
