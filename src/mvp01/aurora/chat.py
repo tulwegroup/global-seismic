@@ -111,6 +111,43 @@ def _gap_width(text: str) -> int:
     return 8
 
 
+def _chat_suggestions(result: QueryResult) -> list[str]:
+    if result.intent is QueryIntent.LIST_SCENARIOS:
+        return [
+            "Generate a difficult salt-influenced basin.",
+            "Generate a channelized clastic system.",
+            "Compare R1 and R2.",
+            "What is the current gate status?",
+        ]
+    if result.intent is QueryIntent.GENERATE_SCENARIO:
+        return [
+            "Explain the geology in plain English.",
+            "Show me the fault truth overlay.",
+            "Remove eight contiguous crosslines.",
+            "Where did this scenario come from?",
+        ]
+    if result.intent is QueryIntent.RENDER_ARTIFACT:
+        return [
+            "Remove eight contiguous crosslines.",
+            "Show me the salt overlay.",
+            "Show me the channel overlay.",
+            "Verify the provenance.",
+        ]
+    if result.intent is QueryIntent.CREATE_GAP:
+        return [
+            "Reconstruct it using linear interpolation.",
+            "Now try nearest neighbour.",
+            "Where did this gap come from?",
+        ]
+    if result.intent is QueryIntent.RUN_BASELINE:
+        return [
+            "Now try nearest neighbour.",
+            "Which method performed better?",
+            "Where did this reconstruction come from?",
+        ]
+    return result.suggested_actions
+
+
 class AuroraChatSession:
     """Deterministic natural-language adapter and session holder."""
 
@@ -285,6 +322,18 @@ class AuroraChatSession:
         visual = None
         if result.intent is QueryIntent.RENDER_ARTIFACT and result.status == "success":
             visual = str(result.machine_result["render_artifact_id"])
+        elif result.intent is QueryIntent.GENERATE_SCENARIO and result.status == "success":
+            reference = self.state.current_reference
+            if reference is not None:
+                render_request = QueryRequest(
+                    intent=QueryIntent.RENDER_ARTIFACT,
+                    reference_artifact_id=reference,
+                    overlay_artifact_id=_truth_artifact(reference, "fault"),
+                )
+                render_result = execute_query(render_request)
+                self._update_state(render_result)
+                if render_result.status == "success":
+                    visual = str(render_result.machine_result["render_artifact_id"])
         return ChatResponse(
             message=result.human_explanation,
             query=request,
@@ -292,7 +341,7 @@ class AuroraChatSession:
             claim_context=ClaimContext(),
             session=self.state,
             visual_artifact_id=visual,
-            suggested_actions=result.suggested_actions,
+            suggested_actions=_chat_suggestions(result),
         )
 
     def context(self) -> dict[str, Any]:

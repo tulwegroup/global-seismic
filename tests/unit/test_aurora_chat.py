@@ -38,6 +38,8 @@ def test_aurora_chat_guides_full_synthetic_workflow(isolated_project) -> None:  
     assert generated.result.intent is QueryIntent.GENERATE_SCENARIO
     assert generated.session.current_scenario == "synthetic-s1"
     assert generated.session.current_reference == "synthetic-aoi-reference-v1"
+    assert generated.visual_artifact_id is not None
+    assert generated.session.last_render == generated.visual_artifact_id
 
     explained = session.respond("Explain the geology in plain English.")
     assert explained.result is not None
@@ -237,6 +239,7 @@ def test_aurora_chat_server_static_artifact_and_error_routes(isolated_project) -
 
         _, generated = _post_chat(conn, "Generate a difficult salt-influenced basin.")
         assert generated["result"]["status"] == "success"  # type: ignore[index]
+        assert generated["visual_artifact_id"] is not None
         _, rendered = _post_chat(conn, "Show me the fault truth overlay.")
         render_id = str(rendered["visual_artifact_id"])
         conn.request("GET", f"/artifact/{render_id}")

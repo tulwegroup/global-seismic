@@ -30,6 +30,10 @@ The local UI contains:
 - Context pane showing current scenario, reference, gap, prediction and gates
 - Trust pane showing the synthetic-only claim context
 
+After successful scenario generation, Aurora automatically renders a first
+fault-truth diagnostic view so the visual pane has immediate context. Additional
+truth overlays can still be requested explicitly.
+
 ## Supported Conversation Path
 
 The initial adapter supports these workflow steps:
