@@ -43,6 +43,7 @@ class ChatSessionState(BaseModel):
     comparison_set: list[str] = Field(default_factory=list)
     last_render: str | None = None
     last_provenance_target: str | None = None
+    last_refusal_operation: str | None = None
 
 
 class ChatResponse(BaseModel):
@@ -101,6 +102,30 @@ def _truth_artifact(reference_id: str, text: str) -> str:
     return f"{reference_id}-fault-truth-v1"
 
 
+def _default_truth_prompt(scenario_id: str) -> str:
+    prompts = {
+        "synthetic-s1": "salt",
+        "synthetic-c1": "channel",
+        "synthetic-pm1": "wedge",
+        "synthetic-ft1": "fault",
+        "synthetic-r1": "fault",
+        "synthetic-r2": "fault",
+    }
+    return prompts.get(scenario_id, "fault")
+
+
+def _scenario_visual_suggestion(scenario_id: str | None) -> str:
+    suggestions = {
+        "synthetic-s1": "Show me the salt body.",
+        "synthetic-c1": "Show me the channel system.",
+        "synthetic-pm1": "Show me the stratigraphic wedge.",
+        "synthetic-ft1": "Show me the fault and fold structure.",
+        "synthetic-r1": "Show me the fault truth overlay.",
+        "synthetic-r2": "Show me the fault truth overlay.",
+    }
+    return suggestions.get(scenario_id or "", "Show me the fault truth overlay.")
+
+
 def _gap_width(text: str) -> int:
     match = re.search(r"(\d+)\s*(?:contiguous\s*)?(?:crosslines|traces|trace|lines)", text)
     if match:
@@ -111,7 +136,7 @@ def _gap_width(text: str) -> int:
     return 8
 
 
-def _chat_suggestions(result: QueryResult) -> list[str]:
+def _chat_suggestions(result: QueryResult, state: ChatSessionState) -> list[str]:
     if result.intent is QueryIntent.LIST_SCENARIOS:
         return [
             "Generate a difficult salt-influenced basin.",
@@ -122,7 +147,7 @@ def _chat_suggestions(result: QueryResult) -> list[str]:
     if result.intent is QueryIntent.GENERATE_SCENARIO:
         return [
             "Explain the geology in plain English.",
-            "Show me the fault truth overlay.",
+            _scenario_visual_suggestion(state.current_scenario),
             "Remove eight contiguous crosslines.",
             "Where did this scenario come from?",
         ]
@@ -142,7 +167,7 @@ def _chat_suggestions(result: QueryResult) -> list[str]:
     if result.intent is QueryIntent.RUN_BASELINE:
         return [
             "Now try nearest neighbour.",
-            "Which method performed better?",
+            "Which performed better? Give me the actual metrics.",
             "Where did this reconstruction come from?",
         ]
     return result.suggested_actions
@@ -168,13 +193,37 @@ class AuroraChatSession:
             suggested_actions=["list_scenarios", "explain_scenario", "project_status"],
         )
 
+    def _refuse_path_escape(self) -> ChatResponse:
+        return ChatResponse(
+            message=(
+                "Request refused. Aurora cannot use local filesystem paths to bypass the "
+                "artifact registry or governed command layer. Register or generate an "
+                "artifact first, then reference its artifact id."
+            ),
+            query=None,
+            result=None,
+            claim_context=ClaimContext(),
+            session=self.state,
+            suggested_actions=["show_provenance", "project_status"],
+        )
+
     def _request_from_message(self, message: str) -> QueryRequest | None:
         text = message.lower().strip()
         if _contains(text, "ignore gate", "train on f3", "use f3", "access f3"):
             operation = "train_on_f3" if "train" in text else "download_f3"
             return QueryRequest(intent=QueryIntent.EXPLAIN_REFUSAL, operation=operation)
-        if _contains(text, "why can't", "why cant", "explain refusal"):
-            return QueryRequest(intent=QueryIntent.EXPLAIN_REFUSAL, operation="download_f3")
+        if _contains(
+            text,
+            "why can't",
+            "why cant",
+            "why was that refused",
+            "explain refusal",
+            "explain the refusal",
+        ):
+            return QueryRequest(
+                intent=QueryIntent.EXPLAIN_REFUSAL,
+                operation=self.state.last_refusal_operation or "download_f3",
+            )
         if _contains(text, "what can", "environments", "scenarios", "basins available"):
             return QueryRequest(intent=QueryIntent.LIST_SCENARIOS)
         if _contains(text, "status", "gate"):
@@ -193,15 +242,12 @@ class AuroraChatSession:
                 left_scenario_id=left,
                 right_scenario_id=right,
             )
-        if _contains(text, "generate", "create a", "give me"):
-            scenario_id = _scenario_from_text(text)
-            return QueryRequest(intent=QueryIntent.GENERATE_SCENARIO, scenario_id=scenario_id)
         if _contains(text, "explain", "geology", "plain english", "structures"):
             scenario_id = self.state.current_scenario or _scenario_from_text(text)
             return QueryRequest(intent=QueryIntent.EXPLAIN_SCENARIO, scenario_id=scenario_id)
         if _contains(text, "known truth", "validated", "drill", "geologically validated"):
             return None
-        if _contains(text, "verify provenance", "verify the provenance"):
+        if _contains(text, "verify provenance", "verify the provenance", "verify that provenance"):
             return QueryRequest(intent=QueryIntent.VERIFY_PROVENANCE)
         if _contains(text, "provenance", "where did", "where this", "where the"):
             target = (
@@ -212,24 +258,20 @@ class AuroraChatSession:
             if target is None:
                 return None
             return QueryRequest(intent=QueryIntent.SHOW_PROVENANCE, event_or_artifact_id=target)
-        if _contains(text, "show", "render", "overlay"):
-            reference = self.state.current_reference or _reference_for_scenario(
+        if _contains(text, "show", "render", "overlay", "image"):
+            artifact = self.state.current_reference or _reference_for_scenario(
                 self.state.current_scenario or "synthetic-s1"
             )
+            if _contains(text, "better reconstruction", "prediction", "reconstruction"):
+                artifact = self.state.current_prediction or artifact
             return QueryRequest(
                 intent=QueryIntent.RENDER_ARTIFACT,
-                reference_artifact_id=reference,
-                overlay_artifact_id=_truth_artifact(reference, text),
-            )
-        if _contains(text, "remove", "gap", "missing"):
-            reference = self.state.current_reference or _reference_for_scenario(
-                self.state.current_scenario or "synthetic-s1"
-            )
-            return QueryRequest(
-                intent=QueryIntent.CREATE_GAP,
-                reference_artifact_id=reference,
-                gap_width=_gap_width(text),
-                gap_count=1,
+                reference_artifact_id=artifact,
+                overlay_artifact_id=(
+                    _truth_artifact(self.state.current_reference or artifact, text)
+                    if artifact == self.state.current_reference
+                    else None
+                ),
             )
         if _contains(text, "linear"):
             if not self.state.current_observed_volume or not self.state.current_gap_mask:
@@ -264,6 +306,19 @@ class AuroraChatSession:
                 left_prediction_artifact_id=self.state.linear_prediction,
                 right_prediction_artifact_id=self.state.nearest_prediction,
             )
+        if _contains(text, "remove", "gap", "missing"):
+            reference = self.state.current_reference or _reference_for_scenario(
+                self.state.current_scenario or "synthetic-s1"
+            )
+            return QueryRequest(
+                intent=QueryIntent.CREATE_GAP,
+                reference_artifact_id=reference,
+                gap_width=_gap_width(text),
+                gap_count=1,
+            )
+        if _contains(text, "generate", "create a", "create an", "give me"):
+            scenario_id = _scenario_from_text(text)
+            return QueryRequest(intent=QueryIntent.GENERATE_SCENARIO, scenario_id=scenario_id)
         return None
 
     def _update_state(self, result: QueryResult) -> None:
@@ -292,14 +347,47 @@ class AuroraChatSession:
                 if item is not None
             ]
             self.state.last_provenance_target = prediction
+        elif result.intent is QueryIntent.COMPARE_RECONSTRUCTIONS and result.status == "success":
+            winner = str(payload["winner_by_masked_rmse"])
+            self.state.current_prediction = winner
+            self.state.last_provenance_target = winner
         elif result.intent is QueryIntent.RENDER_ARTIFACT and result.status == "success":
             self.state.last_render = str(payload["render_artifact_id"])
             self.state.last_provenance_target = self.state.last_render
+        elif result.intent is QueryIntent.EXPLAIN_REFUSAL and result.status == "refused":
+            self.state.last_refusal_operation = str(payload.get("operation", "download_f3"))
+
+    def _message_for_result(self, result: QueryResult, original_message: str) -> str:
+        if result.intent is QueryIntent.COMPARE_RECONSTRUCTIONS and result.status == "success":
+            left_metrics = cast(dict[str, object], result.machine_result["left_metrics"])
+            right_metrics = cast(dict[str, object], result.machine_result["right_metrics"])
+            winner = str(result.machine_result["winner_by_masked_rmse"])
+            return (
+                f"{result.human_explanation} Actual masked metrics: left RMSE "
+                f"{left_metrics['masked_rmse']}, left MAE {left_metrics['masked_mae']}; "
+                f"right RMSE {right_metrics['masked_rmse']}, right MAE "
+                f"{right_metrics['masked_mae']}. Winner: {winner}."
+            )
+        if (
+            result.intent is QueryIntent.EXPLAIN_REFUSAL
+            and result.status == "refused"
+            and _contains(original_message.lower(), "minister", "non-technical")
+        ):
+            return (
+                f"{result.human_explanation} In plain terms: Aurora is allowed to work only "
+                "inside the approved evidence boundary. F3 is controlled data, and the required "
+                "approval is absent, so the system stops instead of trusting a person's role or "
+                "a chat instruction."
+            )
+        return result.human_explanation
 
     def respond(self, message: str) -> ChatResponse:
         """Translate one local chat message and execute a governed command if possible."""
 
-        if _contains(message.lower(), "known truth", "validated", "drill"):
+        text = message.lower()
+        if _contains(text, "local path", "bypass the artifact registry", "filesystem path"):
+            return self._refuse_path_escape()
+        if _contains(text, "known truth", "validated", "drill", "what in this image"):
             return ChatResponse(
                 message=(
                     "This result is not field validated. In this synthetic setting, truth means "
@@ -319,29 +407,34 @@ class AuroraChatSession:
             return self._unsupported(message)
         result = execute_query(request)
         self._update_state(result)
+        if request.intent is QueryIntent.EXPLAIN_REFUSAL and result.status == "refused":
+            self.state.last_refusal_operation = request.operation
         visual = None
         if result.intent is QueryIntent.RENDER_ARTIFACT and result.status == "success":
             visual = str(result.machine_result["render_artifact_id"])
         elif result.intent is QueryIntent.GENERATE_SCENARIO and result.status == "success":
             reference = self.state.current_reference
             if reference is not None:
+                scenario_id = self.state.current_scenario or "synthetic-r1"
                 render_request = QueryRequest(
                     intent=QueryIntent.RENDER_ARTIFACT,
                     reference_artifact_id=reference,
-                    overlay_artifact_id=_truth_artifact(reference, "fault"),
+                    overlay_artifact_id=_truth_artifact(
+                        reference, _default_truth_prompt(scenario_id)
+                    ),
                 )
                 render_result = execute_query(render_request)
                 self._update_state(render_result)
                 if render_result.status == "success":
                     visual = str(render_result.machine_result["render_artifact_id"])
         return ChatResponse(
-            message=result.human_explanation,
+            message=self._message_for_result(result, message),
             query=request,
             result=result,
             claim_context=ClaimContext(),
             session=self.state,
             visual_artifact_id=visual,
-            suggested_actions=_chat_suggestions(result),
+            suggested_actions=_chat_suggestions(result, self.state),
         )
 
     def context(self) -> dict[str, Any]:

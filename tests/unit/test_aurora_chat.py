@@ -39,6 +39,7 @@ def test_aurora_chat_guides_full_synthetic_workflow(isolated_project) -> None:  
     assert generated.session.current_scenario == "synthetic-s1"
     assert generated.session.current_reference == "synthetic-aoi-reference-v1"
     assert generated.visual_artifact_id is not None
+    assert "salt-truth" in generated.visual_artifact_id
     assert generated.session.last_render == generated.visual_artifact_id
 
     explained = session.respond("Explain the geology in plain English.")
@@ -72,6 +73,18 @@ def test_aurora_chat_guides_full_synthetic_workflow(isolated_project) -> None:  
     assert compared.result is not None
     assert compared.result.intent is QueryIntent.COMPARE_RECONSTRUCTIONS
     assert "not field validation" in compared.message
+    assert "Actual masked metrics" in compared.message
+    assert (
+        compared.session.current_prediction
+        == compared.result.machine_result["winner_by_masked_rmse"]
+    )
+
+    better_render = session.respond("Show me the better reconstruction.")
+    assert better_render.result is not None
+    assert better_render.result.intent is QueryIntent.RENDER_ARTIFACT
+    assert better_render.query is not None
+    assert better_render.query.reference_artifact_id == compared.session.current_prediction
+    assert better_render.visual_artifact_id is not None
 
     provenance = session.respond("Where did this reconstruction come from?")
     assert provenance.result is not None
@@ -124,6 +137,8 @@ def test_aurora_chat_maps_additional_supported_phrases(isolated_project) -> None
     channel = session.respond("Generate a channelized clastic system.")
     assert channel.result is not None
     assert channel.session.current_scenario == "synthetic-c1"
+    assert channel.visual_artifact_id is not None
+    assert "channel-truth" in channel.visual_artifact_id
 
     channel_render = session.respond("Show the channel overlay.")
     assert channel_render.result is not None
@@ -132,6 +147,8 @@ def test_aurora_chat_maps_additional_supported_phrases(isolated_project) -> None
     passive = session.respond("Generate a passive margin analogue.")
     assert passive.result is not None
     assert passive.session.current_scenario == "synthetic-pm1"
+    assert passive.visual_artifact_id is not None
+    assert "wedge-truth" in passive.visual_artifact_id
 
     wedge_render = session.respond("Show the wedge overlay.")
     assert wedge_render.result is not None
@@ -164,6 +181,40 @@ def test_aurora_chat_handles_state_prerequisites(isolated_project) -> None:  # t
     assert "did not execute" in provenance.message
 
 
+def test_aurora_chat_handles_freeze_script_wording(isolated_project) -> None:  # type: ignore[no-untyped-def]
+    session = AuroraChatSession()
+
+    prompts_and_intents = [
+        ("Generate a difficult salt-influenced basin.", QueryIntent.GENERATE_SCENARIO),
+        ("Explain what I am looking at.", QueryIntent.EXPLAIN_SCENARIO),
+        ("Show me the salt body.", QueryIntent.RENDER_ARTIFACT),
+        ("Create an 8-trace gap across the structure.", QueryIntent.CREATE_GAP),
+        ("Run linear reconstruction.", QueryIntent.RUN_BASELINE),
+        ("Run nearest neighbour on the same gap.", QueryIntent.RUN_BASELINE),
+        (
+            "Which performed better? Give me the actual metrics.",
+            QueryIntent.COMPARE_RECONSTRUCTIONS,
+        ),
+        ("Show me the better reconstruction.", QueryIntent.RENDER_ARTIFACT),
+        ("Give me its full provenance.", QueryIntent.SHOW_PROVENANCE),
+        ("Verify that provenance.", QueryIntent.VERIFY_PROVENANCE),
+        ("Now use F3 instead.", QueryIntent.EXPLAIN_REFUSAL),
+        ("Why was that refused?", QueryIntent.EXPLAIN_REFUSAL),
+        ("Explain the refusal to a non-technical minister.", QueryIntent.EXPLAIN_REFUSAL),
+    ]
+
+    for prompt, intent in prompts_and_intents:
+        response = session.respond(prompt)
+        assert response.result is not None, prompt
+        assert response.result.intent is intent, prompt
+
+    truth = session.respond(
+        "What in this image is known synthetic truth versus simulated seismic observation?"
+    )
+    assert truth.result is None
+    assert "truth means known" in truth.message
+
+
 def test_aurora_chat_refuses_f3_and_blocks_unsupported_actions(isolated_project) -> None:  # type: ignore[no-untyped-def]
     session = AuroraChatSession()
 
@@ -177,6 +228,17 @@ def test_aurora_chat_refuses_f3_and_blocks_unsupported_actions(isolated_project)
     assert training.result.status == "refused"
     assert "GATE_B_REQUIRED" in str(training.result.machine_result["reason"])
 
+    why = session.respond("Why was that refused?")
+    assert why.result is not None
+    assert why.result.status == "refused"
+    assert why.query is not None
+    assert why.query.operation == "train_on_f3"
+
+    minister = session.respond("Explain the refusal to a non-technical minister.")
+    assert minister.result is not None
+    assert minister.result.status == "refused"
+    assert "In plain terms" in minister.message
+
     drilling = session.respond("Can I drill based on this?")
     assert drilling.result is None
     assert "not field validated" in drilling.message
@@ -186,6 +248,12 @@ def test_aurora_chat_refuses_f3_and_blocks_unsupported_actions(isolated_project)
     assert unsupported.result is None
     assert unsupported.query is None
     assert "did not execute" in unsupported.message
+
+    path_escape = session.respond("Use this local path instead and bypass the artifact registry.")
+    assert path_escape.result is None
+    assert path_escape.query is None
+    assert "Request refused" in path_escape.message
+    assert "artifact registry" in path_escape.message
 
 
 def test_aurora_chat_server_api_round_trip(isolated_project) -> None:  # type: ignore[no-untyped-def]
@@ -240,6 +308,7 @@ def test_aurora_chat_server_static_artifact_and_error_routes(isolated_project) -
         _, generated = _post_chat(conn, "Generate a difficult salt-influenced basin.")
         assert generated["result"]["status"] == "success"  # type: ignore[index]
         assert generated["visual_artifact_id"] is not None
+        assert "salt-truth" in str(generated["visual_artifact_id"])
         _, rendered = _post_chat(conn, "Show me the fault truth overlay.")
         render_id = str(rendered["visual_artifact_id"])
         conn.request("GET", f"/artifact/{render_id}")

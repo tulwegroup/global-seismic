@@ -31,8 +31,14 @@ The local UI contains:
 - Trust pane showing the synthetic-only claim context
 
 After successful scenario generation, Aurora automatically renders a first
-fault-truth diagnostic view so the visual pane has immediate context. Additional
-truth overlays can still be requested explicitly.
+scenario-aware diagnostic view so the visual pane has immediate context:
+
+- `synthetic-s1`: salt truth
+- `synthetic-c1`: channel truth
+- `synthetic-pm1`: stratigraphic wedge truth
+- Rift and fold-thrust scenarios: fault truth
+
+Additional truth overlays can still be requested explicitly.
 
 ## Supported Conversation Path
 
@@ -83,6 +89,9 @@ Aurora Chat v0.1 cannot approve gates, bypass gates, download F3, train on F3,
 accept owner terms, or access any real seismic data. Unsupported requests are
 not executed. Controlled operations continue to fail closed through the existing
 MVP-01 governance layer.
+
+Requests to bypass the artifact registry with local filesystem paths are
+refused by the chat shell before any command execution.
 
 ## Implementation Notes
 
