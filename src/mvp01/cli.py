@@ -10,6 +10,7 @@ import typer
 from rich.console import Console
 
 from mvp01.aurora.commands import execute_query
+from mvp01.aurora.server import serve_chat
 from mvp01.baselines.interface import BaselineInterpolator
 from mvp01.baselines.linear import LinearInterpolator
 from mvp01.baselines.nearest import NearestInterpolator
@@ -290,6 +291,17 @@ def aurora_run(request: Annotated[Path, typer.Option(exists=True, dir_okay=False
     except Exception as exc:
         _fail(exc)
     console.print(result.model_dump_json(indent=2))
+
+
+@aurora_app.command("chat")
+def aurora_chat(
+    host: Annotated[str, typer.Option()] = "127.0.0.1",
+    port: Annotated[int, typer.Option()] = 8765,
+) -> None:
+    """Start the local Aurora chat shell."""
+
+    console.print(f"Aurora chat shell listening at http://{host}:{port}")
+    serve_chat(host, port)
 
 
 @benchmark_app.command("create-mask")

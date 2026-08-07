@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aurora Subsurface Intelligence</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="chat-pane">
+        <header>
+          <div>
+            <h1>Aurora Subsurface Intelligence</h1>
+            <p>Synthetic-only local chat shell over governed MVP-01 commands.</p>
+          </div>
+          <button id="reset" title="Reload session context">Refresh</button>
+        </header>
+        <div id="messages" class="messages"></div>
+        <form id="chat-form" class="composer">
+          <input
+            id="message"
+            name="message"
+            autocomplete="off"
+            placeholder="Ask Aurora about synthetic scenarios, gaps, reconstruction, provenance, or F3 gates"
+          />
+          <button type="submit">Send</button>
+        </form>
+        <div class="chips" id="chips"></div>
+      </section>
+      <aside class="visual-pane">
+        <section class="panel visual">
+          <h2>Visual Context</h2>
+          <div id="visual-empty" class="empty">Rendered synthetic slices appear here.</div>
+          <img id="visual" alt="Latest synthetic render" hidden />
+        </section>
+        <section class="panel context">
+          <h2>Context</h2>
+          <dl id="context"></dl>
+        </section>
+        <section class="panel trust">
+          <h2>Trust</h2>
+          <pre id="trust"></pre>
+        </section>
+      </aside>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

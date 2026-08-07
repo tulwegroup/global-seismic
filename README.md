@@ -24,6 +24,7 @@ uv run mvp01 scenario list
 uv run mvp01 scenario explain synthetic-s1
 uv run mvp01 scenario generate synthetic-s1
 uv run mvp01 aurora run --request docs/chat-demo/requests/list_scenarios.json
+uv run mvp01 aurora chat --host 127.0.0.1 --port 8765
 uv run mvp01 benchmark create-mask --reference-artifact synthetic-aoi-reference-v1 --config configs/gap_masks_aoi.yaml
 uv run mvp01 benchmark create-mask --reference-artifact synthetic-reference-v1 --config configs/gap_masks.yaml
 uv run mvp01 benchmark apply-mask --reference-artifact synthetic-reference-v1 --mask-artifact synthetic-gap-mask-narrow-v1
@@ -64,3 +65,11 @@ attenuation, stratigraphic wedge amplitude and localized noise scaling.
 These scenarios use `LOCAL_SYNTHETIC_CARTESIAN` coordinates and must not claim a
 real-world EPSG reference or derive from controlled seismic data. They are for
 software, workflow and benchmark-mechanics testing only.
+
+## Aurora Chat Experience
+
+`mvp01 aurora chat` starts a local synthetic-only conversation shell over the
+deterministic command layer. It can guide scenario generation, truth-overlay
+rendering, gap creation, simple baseline reconstruction, metric comparison,
+provenance checks and F3 refusal explanations. It does not access real seismic
+data or change gate status.
